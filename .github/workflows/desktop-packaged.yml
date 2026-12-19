@@ -59,7 +59,7 @@ jobs:
         include:
           - platform: Windows
             runner: windows-latest
-            build-command: pack:win:test
+            build-command: package:win:inno:test
           - platform: macOS
             runner: macos-latest
             build-command: dist:mac:test
@@ -124,14 +124,14 @@ jobs:
             bun run test:e2e:packaged
           fi
 
-      - name: Upload Windows package
+      - name: Upload Windows installer
         if: runner.os == 'Windows' && success()
         uses: actions/upload-artifact@v4
         with:
-          name: vetta-windows-package
+          name: vetta-windows-installer
           if-no-files-found: error
           retention-days: 14
-          path: apps/desktop/release/**
+          path: apps/desktop/release/Vetta-*-win-x64.exe
 
       - name: Upload packaged diagnostics on failure
         if: failure()
