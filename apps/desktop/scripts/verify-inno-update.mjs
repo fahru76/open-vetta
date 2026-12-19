@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { basename, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
 
@@ -25,7 +27,86 @@ async function collectFileSizes(root, relativeRoot = "") {
 	return files;
 }
 
-async function runInstaller(installerPath, storeRoot, version) {
+function verifyForkPayload(installedVersionDir) {
+	const require = createRequire(import.meta.url);
+	const builderRequire = createRequire(require.resolve("electron-builder"));
+	const { extractFile } = createRequire(builderRequire.resolve("app-builder-lib"))("@electron/asar");
+	const archive = join(installedVersionDir, "resources", "app.asar");
+	for (const [file, marker] of [
+		["LICENSE", "Apache License"],
+		["NOTICE", "affectUI Pro"],
+		["affectui-free.txt", "MIT License"],
+		["affectui-pro.txt", "https://www.affectui.com/license"],
+	]) {
+		if (!extractFile(archive, join("renderer", "licenses", file)).toString("utf8").includes(marker)) {
+			throw new Error(`[verify-inno-update] missing expected notice in ${file}`);
+		}
+	}
+}
+
+export function hasLoadedInstalledRenderer(log) {
+	return /\[info\] \[window\] did-finish-load file:\/\/[^\r\n]*\/resources\/app\.asar\/renderer\/index\.html(?:[?#][^\r\n]*)?\s*$/mu.test(log);
+}
+
+async function smokeInstalledDesktop(installedVersionDir, storeRoot) {
+	const home = join(storeRoot, "smoke-home");
+	const profile = join(storeRoot, "smoke-profile");
+	const logDir = join(home, "desktop-app", "logs", "main");
+	await mkdir(home, { recursive: true });
+	const feed = await readFile(join(installedVersionDir, "resources", "app-update.yml"), "utf8");
+	const config = parse(feed);
+	if (config?.provider !== "github" || config.owner !== "fahru76" || config.repo !== "open-vetta") {
+		throw new Error("[verify-inno-update] installed updater does not target fahru76/open-vetta");
+	}
+	const child = spawn(join(installedVersionDir, "Vetta.exe"), [`--user-data-dir=${profile}`], {
+		env: {
+			...process.env,
+			VETTA_HOME: home,
+			VETTA_CONFIG_DIR: ".vetta-installer-smoke",
+			VETTA_E2E: "1",
+			VETTA_E2E_UPDATE_URL: "http://127.0.0.1:1/",
+		},
+		stdio: "ignore",
+		windowsHide: true,
+	});
+	let launchError;
+	child.once("error", (error) => { launchError = error; });
+	try {
+		const deadline = Date.now() + 90_000;
+		while (Date.now() < deadline) {
+			if (launchError) throw launchError;
+			if (child.exitCode !== null || child.signalCode !== null) {
+				throw new Error(`[verify-inno-update] installed desktop exited early: ${child.exitCode ?? child.signalCode}`);
+			}
+			try {
+				for (const file of await readdir(logDir)) {
+					if (!file.endsWith(".log")) continue;
+					if (hasLoadedInstalledRenderer(await readFile(join(logDir, file), "utf8"))) {
+						console.log("[verify-inno-update] installed desktop loaded the packaged renderer");
+						return;
+					}
+				}
+			} catch (error) {
+				if (error.code !== "ENOENT") throw error;
+			}
+			await delay(500);
+		}
+		throw new Error("[verify-inno-update] installed desktop did not load the packaged renderer within 90 seconds");
+	} finally {
+		if (child.pid && child.exitCode === null && child.signalCode === null) {
+			await new Promise((resolve, reject) => {
+				const kill = spawn("taskkill.exe", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+				kill.once("error", reject);
+				kill.once("exit", (code) => {
+					if (code === 0 || child.exitCode !== null || child.signalCode !== null) resolve();
+					else reject(new Error(`[verify-inno-update] could not stop the installed test process (${code})`));
+				});
+			});
+		}
+	}
+}
+
+async function runInstaller(installerPath, storeRoot) {
 	const progressPath = join(storeRoot, "progress");
 	const logPath = join(storeRoot, "install.log");
 	const args = [
@@ -57,7 +138,7 @@ async function runInstaller(installerPath, storeRoot, version) {
 	return logPath;
 }
 
-export async function verifyInnoUpdate({ installerPath, verificationManifestPath, version, localAppData }) {
+export async function verifyInnoUpdate({ installerPath, verificationManifestPath, version, localAppData, smoke = false }) {
 	if (process.platform !== "win32") {
 		throw new Error("[verify-inno-update] Windows is required to verify an Inno Setup artifact");
 	}
@@ -65,7 +146,7 @@ export async function verifyInnoUpdate({ installerPath, verificationManifestPath
 	const storeRoot = await mkdtemp(join(localAppData, "V"));
 	const installedVersionDir = join(storeRoot, "versions", version);
 	try {
-		await runInstaller(installerPath, storeRoot, version);
+		await runInstaller(installerPath, storeRoot);
 		await Promise.all([
 			assertFile(join(installedVersionDir, "Vetta.exe")),
 			assertFile(join(installedVersionDir, "resources", "app.asar")),
@@ -98,6 +179,10 @@ export async function verifyInnoUpdate({ installerPath, verificationManifestPath
 			}
 		}
 		console.log(`[verify-inno-update] verified ${version}: ${expectedFiles.size} files`);
+		if (smoke) {
+			verifyForkPayload(installedVersionDir);
+			await smokeInstalledDesktop(installedVersionDir, storeRoot);
+		}
 	} finally {
 		await rm(storeRoot, { recursive: true, force: true });
 	}
@@ -122,7 +207,9 @@ export async function main() {
 		throw new Error("[verify-inno-update] latest.yml has an invalid version");
 	}
 	const installerFileName = referencedInstaller(document);
+	const smoke = process.argv.slice(2).includes("--smoke");
 	if (!installerFileName) {
+		if (smoke) throw new Error("[verify-inno-update] no Windows installer referenced for smoke verification");
 		console.log("[verify-inno-update] no Windows installer referenced; skipped");
 		return;
 	}
@@ -131,6 +218,7 @@ export async function main() {
 		verificationManifestPath: join(releaseDir, `${installerFileName}.files.json`),
 		version: document.version,
 		localAppData: process.env.LOCALAPPDATA,
+		smoke,
 	});
 }
 

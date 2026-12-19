@@ -47,6 +47,14 @@ VETTA_OPEN_MARKETPLACE_REPOSITORY=your-org/your-marketplace
 
 Build environments reject `VETTA_SERVER_URL` and `VETTA_SITE_URL`: login, the official marketplace, and the remote model catalog are absent from the bundle, and setting them fails the pre-flight check.
 
+## Automatic Windows installer for this fork
+
+[`fork-windows-installer`](../../.github/workflows/fork-windows-installer.yml) checks `openvetta/open-vetta:main` hourly. It builds the latest upstream commit combined with `fahru76/open-vetta:main`, preserving the fork’s changes without pushing to either `main` branch. GitHub may delay scheduled runs, so several upstream commits can be picked up in one build.
+
+After the first verified release, use this permanent link for the **Windows x64 installer**: [Download Vetta for Windows](https://github.com/fahru76/open-vetta/releases/latest/download/Vetta-Windows-x64.exe). A new installer replaces the latest download only after the build, installation verification, and smoke checks pass. The release includes a SHA-256 checksum and the source revisions. This is a manual download channel. It does not publish an in-app update feed, so use the link to install a newer build rather than relying on the app’s update check.
+
+If a run fails or the source branches conflict, the previous download stays available. Check [Actions → fork-windows-installer](https://github.com/fahru76/open-vetta/actions/workflows/fork-windows-installer.yml) for details. Resolve conflicts in a normal PR to the fork, then select **Run workflow** on `main` or wait for the next scheduled check.
+
 ## Environment files
 
 No `.env.*` file is tracked in git. `apps/desktop/.env.example` is the variable index — copy it to `.env.development` and edit.
