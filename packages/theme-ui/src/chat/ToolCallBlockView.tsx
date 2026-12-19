@@ -1,3 +1,5 @@
+/*! affectUI (MIT), Copyright (c) 2026 Florian Höller (adfects); see NOTICE. Adapted from tool-call-card.tsx at 8a4ce11b8a6c8fc50dccb666955621453f4d3427. */
+
 import { Slot } from "radix-ui";
 import {
 	createContext,
@@ -121,7 +123,9 @@ export function ToolCallStatusIcon({
 	readonly pending: boolean;
 }): JSX.Element {
 	return pending ? (
-		<span className="icon-[solar--refresh-linear] h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground/50" />
+		<span className="relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center" data-status="pending" aria-hidden="true">
+			<span className="vetta-live-dot h-1.5 w-1.5 rounded-full bg-primary/80" />
+		</span>
 	) : (
 		<span className={`${icon} h-3.5 w-3.5 shrink-0 ${iconColorClass}`} />
 	);

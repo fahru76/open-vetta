@@ -1,3 +1,5 @@
+/*! affectUI (MIT), Copyright (c) 2026 Florian Höller (adfects); see NOTICE. Adapted from thinking-loader.tsx at 8a4ce11b8a6c8fc50dccb666955621453f4d3427. */
+
 import type { CSSProperties, JSX } from "react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -30,7 +32,6 @@ function useTrailingScrollToBottom(el: HTMLDivElement | null, text: string): boo
 			setOverflowing(false);
 			return;
 		}
-
 		const reduced = prefersReducedMotion();
 		let cancelled = false;
 		let frame = 0;
@@ -103,9 +104,12 @@ export function LiveThinkingView({ text }: LiveThinkingViewProps): JSX.Element {
 			<div className="min-h-0 overflow-hidden">
 				<div
 					ref={setRef}
-					className="min-w-0 max-w-full overflow-hidden rounded-xl bg-muted/25 px-3 py-2"
+					className="relative min-w-0 max-w-full overflow-hidden rounded-xl border border-border/40 bg-muted/25 px-3 py-2"
 					style={viewportStyle}
 				>
+					<div className="mb-1 flex h-2 items-center" aria-hidden="true">
+						<span className="vetta-live-dot h-1.5 w-1.5 shrink-0 rounded-full bg-primary/70" />
+					</div>
 					<div className="select-text whitespace-pre-wrap break-words text-[12px] leading-[1.6] text-muted-foreground/55">
 						{text}
 					</div>

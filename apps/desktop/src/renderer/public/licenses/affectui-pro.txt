@@ -1,0 +1,4 @@
+affectUI Pro — licensed under https://www.affectui.com/license, not under this project's open-source license. Don't copy it out of this project.
+
+Component: Agent Tree (adapted for the desktop activity panel).
+Terms of service: https://www.affectui.com/terms

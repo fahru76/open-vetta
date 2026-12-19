@@ -1,5 +1,6 @@
 import { BackgroundTaskStageView } from "@vetta-org/theme-ui/activity/BackgroundTaskStageView";
 import { BackgroundTasksTabPanelView } from "@vetta-org/theme-ui/activity/BackgroundTasksTabPanelView";
+import { AgentTreeActivity } from "./affectui-pro/AgentTreeActivity";
 import { useBackgroundTasksTabPanelModel } from "../hooks/useBackgroundTasksTabPanelModel";
 
 export function BackgroundTasksTabPanel(): JSX.Element {
@@ -16,6 +17,14 @@ export function BackgroundTasksTabPanel(): JSX.Element {
 				stopLabel={model.stopLabel}
 				onStop={model.onStop}
 				onSelectItem={model.onSelectItem}
+				renderSubagentItem={(item) => (
+					<AgentTreeActivity
+						items={[item]}
+						stopLabel={model.stopLabel}
+						onStop={(id) => model.onStop(id, "subagent")}
+						onSelect={model.onSelectItem}
+					/>
+				)}
 			/>
 			<BackgroundTaskStageView
 				item={model.selectedItem}

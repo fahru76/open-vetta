@@ -1,3 +1,5 @@
+/*! affectUI (MIT), Copyright (c) 2026 Florian Höller (adfects); see NOTICE. Adapted from empty-state.tsx at 8a4ce11b8a6c8fc50dccb666955621453f4d3427. */
+
 /* ─── 新会话 hero 的身份切换 ───
    切换智能体/团队时，标题上方的头像槽纵向展开、标题与描述整块重播一次入场。
    这里刻意用纯 CSS 而不是 motion：这段动画常和命令区揭幕、输入栏位移同屏跑，
@@ -23,6 +25,19 @@
 		opacity: 1;
 		transform: none;
 	}
+}
+
+/* 起始 cue adapts AffectUI's small icon tile, using Vetta tokens and no fixed copy. */
+.ns-hero-start-cue {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	margin-bottom: 10px;
+	border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--card) 60%, transparent);
 }
 
 /* 标题与描述各自延迟一点，切换时读起来是「头像先落位、文字跟上」。 */

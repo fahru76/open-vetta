@@ -12,6 +12,8 @@ import { GithubStarHeroLink } from "./GithubStarHeroLink";
 import "./NewSessionHero.css";
 import { HeroOrnamentSlot } from "./ornament/HeroOrnamentSlot";
 
+/*! affectUI (MIT), Copyright (c) 2026 Florian Höller (adfects); see NOTICE. Adapted from empty-state.tsx at 8a4ce11b8a6c8fc50dccb666955621453f4d3427. */
+
 interface NewSessionHeroHostProps {
 	avatarAutoplay: boolean;
 	greetingTitle: string;
@@ -79,6 +81,13 @@ export function DefaultNewSessionHero({
 			>
 				{/* 标题块：身份头像组压在标题上方 + 问候语/身份名 + 副标题（装饰件改为绝对定位，见下） */}
 				<div className="flex w-full min-w-0 flex-col">
+					{/* Adapted from AffectUI's icon-tile empty-state pattern: the greeting keeps a clear, quiet
+					    starting cue without replacing the existing agent/team identity or composer flow. */}
+					{!identity && (
+						<div className="ns-hero-start-cue" aria-hidden="true">
+							<span className="icon-[solar--chat-round-line-linear] h-4 w-4 text-primary" />
+						</div>
+					)}
 					<div
 						aria-hidden
 						className="ns-hero-avatar-slot"

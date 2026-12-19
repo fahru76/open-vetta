@@ -143,6 +143,29 @@ Licensed under the MIT License, whose text is identical to the one reproduced in
 the pi entry above, with the copyright line of this entry.
 
 --------------------------------------------------------------------------------
+affectUI Free
+--------------------------------------------------------------------------------
+Copyright (c) 2026 Florian Höller (adfects)
+Source:  https://github.com/flohoeller/affectui
+Revision: 8a4ce11b8a6c8fc50dccb666955621453f4d3427
+License: MIT
+
+The desktop conversation UI adapts presentation from affectUI Free.
+
+Licensed under the MIT License, whose text is identical to the one reproduced in
+the pi entry above, with the copyright line of this entry.
+
+--------------------------------------------------------------------------------
+affectUI Pro
+--------------------------------------------------------------------------------
+Copyright (c) 2026 Florian Höller (adfects)
+License: https://www.affectui.com/license
+
+The desktop activity panel adapts the Agent Tree component. The marked Pro
+source remains under the affectUI Pro license, not this project's open-source
+license, and may not be copied out of this project without a separate license.
+
+--------------------------------------------------------------------------------
 Cowart
 --------------------------------------------------------------------------------
 Source: https://github.com/zhongerxin/Cowart

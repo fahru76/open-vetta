@@ -91,11 +91,12 @@ describe("new session hero identity", () => {
 		await user.click(await screen.findByRole("option", { name: new RegExp(name) }));
 	}
 
-	it("greets the user until a target is picked", () => {
+	it("greets the user until a target is picked and shows the start cue", () => {
 		render(<Harness />);
 
 		expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Hi, Ada");
 		expect(screen.getByText("今天想做点什么")).toBeDefined();
+		expect(window.document.querySelector(".ns-hero-start-cue")).toBeTruthy();
 	});
 
 	it("appends the trailing link to the greeting, and drops it once a target is picked", async () => {
