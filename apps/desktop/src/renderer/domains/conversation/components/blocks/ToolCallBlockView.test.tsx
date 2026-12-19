@@ -62,6 +62,9 @@ describe("ToolCall compound primitives", () => {
 		expect(duration.className).toContain("tabular-nums");
 		expect(screen.getByText("src/foo.ts").className).not.toContain("tool-call-shimmer-text");
 		expect(screen.getByText("decoding").className).toContain("tool-call-shimmer-text");
+		const pendingDot = screen.getByText("read").closest("button")?.querySelector(".vetta-live-dot");
+		expect(pendingDot).toBeTruthy();
+		expect(pendingDot?.closest("[aria-hidden='true']")).toBeTruthy();
 	});
 
 	it("offers an explicit embedded layout instead of an embedded feature prop", () => {

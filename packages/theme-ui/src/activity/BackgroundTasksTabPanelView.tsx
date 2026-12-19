@@ -1,5 +1,6 @@
 import { Button } from "@vetta-org/ui/button";
 import { cn } from "@vetta-org/ui/utils";
+import { Fragment } from "react";
 import type { JSX, ReactNode } from "react";
 
 export type BackgroundTaskStatus = "running" | "completed" | "failed" | "killed";
@@ -78,6 +79,8 @@ export interface BackgroundTasksTabPanelViewProps {
 	onStop: (id: string, kind: "bash" | "subagent" | "mcp") => void;
 	/** Called when a user clicks a task row to inspect full details and output. */
 	onSelectItem?: (item: BackgroundWorkViewItem) => void;
+	/** Optional app-domain presentation for subagent rows; keeps the list toolbar and scroll region shared. */
+	renderSubagentItem?: (item: SubagentWorkViewItem) => ReactNode;
 }
 
 export function isBackgroundWorkActive(item: BackgroundWorkViewItem): boolean {
@@ -409,6 +412,7 @@ export function BackgroundTasksTabPanelView({
 	stopLabel,
 	onStop,
 	onSelectItem,
+	renderSubagentItem,
 }: BackgroundTasksTabPanelViewProps): JSX.Element {
 	if (items.length === 0) {
 		return (
@@ -443,15 +447,21 @@ export function BackgroundTasksTabPanelView({
 			<div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-2.5 pb-4">
 				<ul className="space-y-1">
 					{items.map((item) =>
-						item.kind === "subagent" ? (
-							<SubagentTaskRow
-								key={`subagent:${item.id}`}
-								item={item}
-								stopLabel={stopLabel}
-								onStop={(id) => onStop(id, "subagent")}
-								onSelect={onSelectItem ? () => onSelectItem(item) : undefined}
-							/>
-						) : item.kind === "mcp" ? (
+							item.kind === "subagent" ? (
+								renderSubagentItem ? (
+									<Fragment key={`subagent:${item.id}`}>
+										{renderSubagentItem(item)}
+									</Fragment>
+								) : (
+									<SubagentTaskRow
+										key={`subagent:${item.id}`}
+										item={item}
+										stopLabel={stopLabel}
+										onStop={(id) => onStop(id, "subagent")}
+										onSelect={onSelectItem ? () => onSelectItem(item) : undefined}
+									/>
+								)
+							) : item.kind === "mcp" ? (
 							<McpTaskRow
 								key={`mcp:${item.id}`}
 								item={item}

@@ -126,6 +126,11 @@ describe("BackgroundTasksTabPanel user flow", () => {
 		expect(screen.getByText("activityPanel.backgroundTasks.taskCount(3)")).toBeTruthy();
 		expect(screen.getByRole("button", { name: /activityPanel\.backgroundTasks\.clearFinished\(2\)/ })).toBeTruthy();
 
+		// Mixed activity keeps one toolbar and one visible panel while the Pro card sits beside bash.
+		expect(screen.getByText("audit_api")).toBeTruthy();
+		expect(within(screen.getByText("audit_api").closest("li") as HTMLElement).getByText("activityPanel.backgroundTasks.durationSec")).toBeTruthy();
+		expect(screen.getByRole("button", { name: /bun run test/ })).toBeTruthy();
+
 		// Compact rows hide execution results inline.
 		expect(screen.queryByText(/TAIL_ONLY_PREVIEW_DONE/)).toBeNull();
 		expect(screen.queryByText(/FULL_SUBAGENT_REPORT_TEXT/)).toBeNull();

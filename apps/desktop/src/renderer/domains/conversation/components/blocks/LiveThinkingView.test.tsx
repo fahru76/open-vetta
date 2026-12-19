@@ -81,4 +81,13 @@ describe("LiveThinkingView", () => {
 		expect(root?.className).toContain("grid-rows-[0fr]");
 		expect(root?.getAttribute("style") ?? "").not.toMatch(/height/i);
 	});
+
+	it("adds the host-driven live indicator without making the transcript a live region", () => {
+		const { container } = render(<LiveThinkingView text="thinking..." />);
+		const dot = container.querySelector(".vetta-live-dot");
+		expect(dot).toBeTruthy();
+		expect(dot?.closest("[aria-hidden='true']")).toBeTruthy();
+		expect(container.firstElementChild?.getAttribute("role")).toBeNull();
+		expect(container.firstElementChild?.getAttribute("aria-live")).toBeNull();
+	});
 });
