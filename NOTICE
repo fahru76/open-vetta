@@ -161,9 +161,10 @@ affectUI Pro
 Copyright (c) 2026 Florian Höller (adfects)
 License: https://www.affectui.com/license
 
-The desktop activity panel adapts the Agent Tree component. The marked Pro
-source remains under the affectUI Pro license, not this project's open-source
-license, and may not be copied out of this project without a separate license.
+Desktop adapts Agent Tree for background tasks, Agent Plan for plan review,
+and Approval Card for generic action approval. The marked Pro source remains
+under the affectUI Pro license, not this project's open-source license, and
+may not be copied out of this project without a separate license.
 
 --------------------------------------------------------------------------------
 Cowart
