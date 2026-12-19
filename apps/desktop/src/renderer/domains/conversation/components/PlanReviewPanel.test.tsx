@@ -38,6 +38,10 @@ describe("PlanReviewPanel", () => {
 			"2. Wire the UI",
 			"3. Write tests",
 		]);
+		const stepItems = screen.getAllByRole("listitem").filter((item) => item.hasAttribute("data-plan-step"));
+		expect(stepItems).toHaveLength(3);
+		expect(stepItems[1]?.getAttribute("data-plan-step")).toBe("2");
+		expect(screen.queryByRole("button", { name: /run plan|retry|reorder/i })).toBeNull();
 
 		await user.click(screen.getByRole("button", { name: "planMode.review.approve" }));
 		expect(respondToPlanReview).toHaveBeenCalledWith("review-1", { decision: "approve" });

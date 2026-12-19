@@ -226,6 +226,68 @@ describe("外观授权统一舞台", () => {
 		]);
 	});
 
+	it("generic action uses the Pro card presentation while preserving approve and deny responses", async () => {
+		const store = createStore();
+
+		render(
+			<Provider store={store}>
+				<RootApprovalHarness />
+			</Provider>,
+		);
+
+		store.set(
+			enqueueActionApprovalAtom,
+			makeRequest({
+				approvalId: "generic-action-req-1",
+				actionId: "custom.action",
+				approvalPresentation: "generic",
+				title: "Send report",
+				summary: "Send the report to the selected recipients.",
+				input: { operation: "send", recipient: "team@example.test" },
+			}),
+		);
+
+		const card = await screen.findByRole("dialog");
+		expect(card.querySelector('[data-affectui-pro="approval-card-details"]')).toBeTruthy();
+		expect(card.querySelector('[data-affectui-pro="approval-card-impact"]')).toBeTruthy();
+		expect(card.querySelector('[data-theme-surface="root.genericActionApproval.panel"]')).toBeTruthy();
+		expect(screen.getByText("Send report")).toBeTruthy();
+		expect(screen.getByText("team@example.test")).toBeTruthy();
+		expect(screen.getByText(/^\d+:\d{2}$/u)).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: "actionApproval.confirm" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(responses).toEqual([
+			{
+				approvalId: "generic-action-req-1",
+				approved: true,
+				input: undefined,
+			},
+		]);
+
+		store.set(
+			enqueueActionApprovalAtom,
+			makeRequest({
+				approvalId: "generic-action-req-2",
+				actionId: "custom.action",
+				approvalPresentation: "generic",
+				input: { operation: "delete", target: "draft.md" },
+			}),
+		);
+
+		await screen.findByRole("dialog");
+		fireEvent.click(screen.getByRole("button", { name: "actionApproval.reject" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(responses).toEqual([
+			{
+				approvalId: "generic-action-req-1",
+				approved: true,
+				input: undefined,
+			},
+			{ approvalId: "generic-action-req-2", approved: false, input: undefined },
+		]);
+	});
+
 	it("无效请求不能确认，保留倒计时、错误提示与拒绝能力；其他 action 的 generic 仍走通用弹窗", async () => {
 		const store = createStore();
 

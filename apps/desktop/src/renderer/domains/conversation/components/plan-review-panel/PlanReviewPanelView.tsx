@@ -1,3 +1,5 @@
+/* affectUI Pro — licensed under https://www.affectui.com/license, not under this project's open-source license. Don't copy it out of this project. */
+
 import { Textarea } from "@shared/components/ui/textarea";
 import { ThemeSurface } from "@vetta-org/theme-ui/appearance/ThemeSurface";
 import { Button } from "@vetta-org/ui/button";
@@ -111,19 +113,21 @@ export function PlanReviewPanelView({
 							/>
 						) : (
 							<ol className="flex list-none flex-col gap-1 p-0">
-								{segments.map((segment) => (
-									<PlanSegmentItem
-										key={segment.key}
-										segment={segment}
-										comment={stepComments[segment.key] ?? ""}
-										commenting={commentingKey === segment.key}
-										disabled={submitting}
-										commentLabel={segment.kind === "step" ? labels.commentOnStep(segment.number) : ""}
-										commentPlaceholder={labels.stepCommentPlaceholder}
-										onToggleComment={() => setCommentingKey(commentingKey === segment.key ? null : segment.key)}
-										onCommentChange={(comment) => setStepComments((prev) => ({ ...prev, [segment.key]: comment }))}
-									/>
-								))}
+									{segments.map((segment, index) => (
+										<PlanSegmentItem
+											key={segment.key}
+											segment={segment}
+											comment={stepComments[segment.key] ?? ""}
+											commenting={commentingKey === segment.key}
+											disabled={submitting}
+											commentLabel={segment.kind === "step" ? labels.commentOnStep(segment.number) : ""}
+											commentPlaceholder={labels.stepCommentPlaceholder}
+											hasNextStep={segments[index + 1]?.kind === "step"}
+											onToggleComment={() => setCommentingKey(commentingKey === segment.key ? null : segment.key)}
+											onCommentChange={(comment) => setStepComments((prev) => ({ ...prev, [segment.key]: comment }))}
+										/>
+									))}
+
 							</ol>
 						)}
 					</div>
@@ -191,6 +195,7 @@ interface PlanSegmentItemProps {
 	disabled: boolean;
 	commentLabel: string;
 	commentPlaceholder: string;
+	hasNextStep: boolean;
 	onToggleComment: () => void;
 	onCommentChange: (comment: string) => void;
 }
@@ -202,6 +207,7 @@ function PlanSegmentItem({
 	disabled,
 	commentLabel,
 	commentPlaceholder,
+	hasNextStep,
 	onToggleComment,
 	onCommentChange,
 }: PlanSegmentItemProps): JSX.Element {
@@ -215,11 +221,18 @@ function PlanSegmentItem({
 	const hasComment = comment.trim().length > 0;
 	return (
 		<li
-			className={`group/step rounded-lg border px-1 transition-colors ${
+			className={`group/step relative rounded-lg border px-1 transition-colors ${
 				hasComment || commenting ? "border-primary/40 bg-primary/5" : "border-transparent hover:bg-muted/40"
 			}`}
+			data-plan-step={segment.number}
 		>
 			<div className="flex items-start gap-1">
+				<div className="relative flex shrink-0 flex-col items-center pt-1" aria-hidden="true">
+					<span className="grid size-5 place-items-center rounded-full border border-primary/40 bg-primary/10 text-primary">
+						<span className="size-1.5 rounded-full bg-primary" />
+					</span>
+					{hasNextStep ? <span className="mt-1 h-full min-h-5 w-px bg-border" /> : null}
+				</div>
 				<div className="min-w-0 flex-1">
 					<MarkdownContent text={segment.markdown} className="text-[13px]" />
 				</div>

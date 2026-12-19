@@ -1,7 +1,7 @@
 import { useThemeComponent } from "@vetta-org/theme-sdk";
 import { useTranslation } from "react-i18next";
 import { formatApprovalWhyConfirm } from "./approvalCopy";
-import { GenericActionApprovalView } from "./GenericActionApprovalView";
+import { ApprovalCard } from "./affectui-pro/ApprovalCard";
 import { useActionApproval } from "./useActionApproval";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -62,7 +62,7 @@ export function GenericActionApproval(): JSX.Element | null {
 	const approval = useActionApproval("generic");
 	const ThemedGenericActionApprovalView = useThemeComponent(
 		"root.genericActionApprovalView",
-		GenericActionApprovalView,
+		ApprovalCard,
 	);
 	if (!approval) return null;
 	const { request, responding, error, approve, reject } = approval;
