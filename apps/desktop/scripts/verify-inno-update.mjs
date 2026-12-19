@@ -184,7 +184,8 @@ export async function verifyInnoUpdate({ installerPath, verificationManifestPath
 			await smokeInstalledDesktop(installedVersionDir, storeRoot);
 		}
 	} finally {
-		await rm(storeRoot, { recursive: true, force: true });
+		// Windows can keep Chromium’s profile files locked briefly after taskkill exits.
+		await rm(storeRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
 	}
 }
 

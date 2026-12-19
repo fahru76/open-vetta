@@ -219,12 +219,15 @@ describe("Desktop release workflow contracts", () => {
 		expect(desktopPackage.scripts["package:win"]).toMatch(/--platform win$/);
 	});
 
-	it("keeps pull-request Windows packaging on the unpacked smoke target", () => {
-		expect(packagedWorkflow).toContain("build-command: pack:win:test");
+	it("builds the Windows Inno installer and uploads the executable after smoke tests", () => {
+		expect(packagedWorkflow).toContain("build-command: package:win:inno:test");
+		expect(packagedWorkflow).toContain("path: apps/desktop/release/Vetta-*-win-x64.exe");
+		expect(packagedWorkflow).toContain("if: runner.os == 'Windows' && success()");
 		const desktopPackage = JSON.parse(
 			readFileSync(join(import.meta.dirname, "../../apps/desktop/package.json"), "utf8"),
 		);
-		expect(desktopPackage.scripts["pack:win:test"]).toContain("pack:win");
+		expect(desktopPackage.scripts["package:win:inno:test"]).toContain("bun run package:win:inno");
+		expect(desktopPackage.scripts["package:win:inno"]).toMatch(/--target inno$/);
 	});
 
 	it("installs the Electron audio runtime required by Ubuntu 24.04", () => {
