@@ -3,6 +3,7 @@
 import type { GenericActionApprovalViewProps } from "../GenericActionApprovalView";
 import { Button } from "@shared/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@shared/components/ui/dialog";
+import { ThemeSurface } from "@vetta-org/theme-ui/appearance/ThemeSurface";
 import { useState } from "react";
 
 /**
@@ -36,25 +37,27 @@ export function ApprovalCard({
 				showCloseButton={false}
 				onInteractOutside={(event) => event.preventDefault()}
 			>
-				<div className="rounded-xl border border-border/50 bg-card/40 p-4">
-					<DialogHeader className="gap-3">
-						<div className="flex min-w-0 items-start gap-3">
-							<span
-								className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-								aria-hidden="true"
-							>
-								<span className="icon-[solar--shield-check-linear] h-4 w-4" />
-							</span>
-							<div className="min-w-0 flex-1">
-								<DialogTitle className="truncate text-[15px]" title={title}>
-									{title}
-								</DialogTitle>
-								<DialogDescription className="mt-1 text-[12px] leading-5" title={summary}>
-									{summary}
-								</DialogDescription>
+				<div className="relative rounded-xl border border-border/50 bg-card/40 p-4">
+					<ThemeSurface slot="root.genericActionApproval.panel" />
+					<div className="relative z-10">
+						<DialogHeader className="gap-3">
+							<div className="flex min-w-0 items-start gap-3">
+								<span
+									className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+									aria-hidden="true"
+								>
+									<span className="icon-[solar--shield-check-linear] h-4 w-4" />
+								</span>
+								<div className="min-w-0 flex-1">
+									<DialogTitle className="truncate text-[15px]" title={title}>
+										{title}
+									</DialogTitle>
+									<DialogDescription className="mt-1 text-[12px] leading-5" title={summary}>
+										{summary}
+									</DialogDescription>
+								</div>
 							</div>
-						</div>
-					</DialogHeader>
+						</DialogHeader>
 
 					<div className="mt-4 min-h-0 space-y-3 overflow-y-auto">
 						{fields.length > 0 ? (
@@ -83,9 +86,9 @@ export function ApprovalCard({
 						<div>
 							<button
 								type="button"
-									className="text-[11px] font-medium text-primary hover:underline"
-									aria-expanded={showTechnical}
-									onClick={() => setShowTechnical((value) => !value)}
+								className="text-[11px] font-medium text-primary hover:underline"
+								aria-expanded={showTechnical}
+								onClick={() => setShowTechnical((value) => !value)}
 							>
 								{showTechnical ? labels.hideTechnicalDetails : labels.showTechnicalDetails}
 							</button>
@@ -110,8 +113,9 @@ export function ApprovalCard({
 							<Button size="sm" disabled={responding} onClick={onApprove}>
 								{responding ? labels.responding : confirmLabel}
 							</Button>
-						</div>
-					</DialogFooter>
+							</div>
+						</DialogFooter>
+					</div>
 				</div>
 			</DialogContent>
 		</Dialog>

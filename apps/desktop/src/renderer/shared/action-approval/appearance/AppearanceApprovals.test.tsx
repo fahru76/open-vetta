@@ -250,6 +250,7 @@ describe("外观授权统一舞台", () => {
 		const card = await screen.findByRole("dialog");
 		expect(card.querySelector('[data-affectui-pro="approval-card-details"]')).toBeTruthy();
 		expect(card.querySelector('[data-affectui-pro="approval-card-impact"]')).toBeTruthy();
+		expect(card.querySelector('[data-theme-surface="root.genericActionApproval.panel"]')).toBeTruthy();
 		expect(screen.getByText("Send report")).toBeTruthy();
 		expect(screen.getByText("team@example.test")).toBeTruthy();
 		expect(screen.getByText(/^\d+:\d{2}$/u)).toBeTruthy();
