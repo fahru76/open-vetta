@@ -124,6 +124,15 @@ jobs:
             bun run test:e2e:packaged
           fi
 
+      - name: Upload Windows package
+        if: runner.os == 'Windows' && success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vetta-windows-package
+          if-no-files-found: error
+          retention-days: 14
+          path: apps/desktop/release/**
+
       - name: Upload packaged diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v4
