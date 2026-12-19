@@ -1,0 +1,229 @@
+name: fork-windows-installer
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/fork-windows-installer.yml'
+      - 'apps/desktop/scripts/verify-inno-update.mjs'
+      - 'apps/desktop/scripts/verify-inno-smoke.node-test.mjs'
+      - 'scripts/release/fork-installer-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-windows-installer-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+env:
+  FORK: fahru76/open-vetta
+  UPSTREAM: openvetta/open-vetta
+
+jobs:
+  prepare:
+    if: github.repository == 'fahru76/open-vetta' && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == 'fahru76/open-vetta'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      build: ${{ steps.source.outputs.build }}
+      fork_sha: ${{ steps.source.outputs.fork_sha }}
+      upstream_sha: ${{ steps.source.outputs.upstream_sha }}
+      combined_sha: ${{ steps.source.outputs.combined_sha }}
+      tag: ${{ steps.source.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test source merge rules
+        if: github.event_name == 'pull_request'
+        run: node --test scripts/release/fork-installer-merge.node-test.mjs
+      - name: Pin inputs and prepare combined source
+        id: source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fork_sha=$(git rev-parse HEAD)
+          upstream_sha=$(git ls-remote --exit-code "https://github.com/$UPSTREAM.git" refs/heads/main | cut -f1)
+          [[ $fork_sha =~ ^[a-f0-9]{40}$ && $upstream_sha =~ ^[a-f0-9]{40}$ ]]
+          tag="fork-installer-$fork_sha-$upstream_sha"
+          if [[ "$GITHUB_EVENT_NAME" != 'pull_request' ]]; then
+            releases=$(gh api --paginate "repos/$FORK/releases?per_page=100" --jq '.[] | select(.draft == false)')
+            if jq -es --arg tag "$tag" 'any(.[]; .tag_name == $tag and any(.assets[]; .name == "Vetta-Windows-x64.exe" and .state == "uploaded" and .size > 0) and any(.assets[]; .name == "Vetta-Windows-x64.exe.sha256" and .state == "uploaded" and .size > 0))' <<< "$releases" >/dev/null; then
+              echo 'This source pair already has a verified installer.'
+              exit 0
+            fi
+          fi
+          git fetch --no-tags "https://github.com/$UPSTREAM.git" "$upstream_sha"
+          bash scripts/release/fork-installer-merge.sh "$fork_sha" "$upstream_sha"
+          combined_sha=$(git rev-parse HEAD)
+          git update-ref refs/heads/combined-installer "$combined_sha"
+          git bundle create "$RUNNER_TEMP/source.bundle" refs/heads/combined-installer
+          {
+            printf 'build=true\nfork_sha=%s\nupstream_sha=%s\ncombined_sha=%s\ntag=%s\n' "$fork_sha" "$upstream_sha" "$combined_sha" "$tag"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.source.outputs.build == 'true'
+        with:
+          name: fork-installer-source
+          path: ${{ runner.temp }}/source.bundle
+          if-no-files-found: error
+          retention-days: 3
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      VETTA_BUILD_ENV: test
+      VETTA_SPEECH_INPUT_ENABLED: 'false'
+      VETTA_UPDATE_PROVIDER: github
+      VETTA_UPDATE_GITHUB_OWNER: fahru76
+      VETTA_UPDATE_GITHUB_REPO: open-vetta
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: fork-installer-source
+          path: ${{ runner.temp }}/installer-source
+      - name: Check out combined source
+        shell: bash
+        env:
+          COMBINED_SHA: ${{ needs.prepare.outputs.combined_sha }}
+        run: |
+          git clone --branch combined-installer "$RUNNER_TEMP/installer-source/source.bundle" .
+          test "$(git rev-parse HEAD)" = "$COMBINED_SHA"
+          git remote remove origin
+      - uses: ./.github/actions/prepare-windows-sandbox
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/im-gateway/go.mod
+          cache-dependency-path: apps/im-gateway/go.sum
+      - uses: ./.github/actions/install-bun-dependencies
+      - name: Test installer verification helpers
+        run: node --test apps/desktop/scripts/verify-inno-smoke.node-test.mjs apps/desktop/scripts/build-inno-installer.node-test.mjs apps/desktop/scripts/windows-sandbox-packaging.test.mjs
+      - name: Stage license notices
+        shell: bash
+        run: |
+          cp LICENSE NOTICE apps/desktop/src/renderer/public/licenses/
+      - name: Build and verify Windows x64 installer
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          bun run package:win:inno:test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun run verify:updates:windows --smoke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun run test:e2e:packaged
+          exit $LASTEXITCODE
+      - name: Prepare verified installer files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(Get-ChildItem apps/desktop/release -File -Filter 'Vetta-*-win-x64.exe')
+          if ($files.Count -ne 1) { throw "Expected one x64 installer, found $($files.Count)" }
+          $directory = New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'installer-output')
+          $name = 'Vetta-Windows-x64.exe'
+          $file = Join-Path $directory.FullName $name
+          Copy-Item -LiteralPath $files[0].FullName -Destination $file
+          $digest = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  $name" | Set-Content -Encoding ascii -LiteralPath "$file.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-fork-windows-installer
+          path: ${{ runner.temp }}/installer-output/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: [prepare, build]
+    if: github.repository == 'fahru76/open-vetta' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: fork-installer-source
+          path: source
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-fork-windows-installer
+          path: installer
+      - name: Publish an immutable verified installer release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORK_SHA: ${{ needs.prepare.outputs.fork_sha }}
+          UPSTREAM_SHA: ${{ needs.prepare.outputs.upstream_sha }}
+          COMBINED_SHA: ${{ needs.prepare.outputs.combined_sha }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          for sha in "$FORK_SHA" "$UPSTREAM_SHA" "$COMBINED_SHA"; do [[ $sha =~ ^[a-f0-9]{40}$ ]]; done
+          [[ "$TAG" == "fork-installer-$FORK_SHA-$UPSTREAM_SHA" ]]
+          # Never check out the candidate source in the write-enabled job.
+          git init --bare "$RUNNER_TEMP/source.git"
+          git -C "$RUNNER_TEMP/source.git" fetch "$GITHUB_WORKSPACE/source/source.bundle" refs/heads/combined-installer
+          [[ $(git -C "$RUNNER_TEMP/source.git" rev-parse FETCH_HEAD) == "$COMBINED_SHA" ]]
+          git -C "$RUNNER_TEMP/source.git" merge-base --is-ancestor "$FORK_SHA" "$COMBINED_SHA"
+          git -C "$RUNNER_TEMP/source.git" merge-base --is-ancestor "$UPSTREAM_SHA" "$COMBINED_SHA"
+          (
+            cd installer
+            name=Vetta-Windows-x64.exe
+            test -s "$name"
+            test "$(tr -d '\r\n' < "$name.sha256")" = "$(sha256sum "$name")"
+          )
+          assert_current() {
+            [[ $(git ls-remote --exit-code "https://github.com/$FORK.git" refs/heads/main | cut -f1) == "$FORK_SHA" && \
+               $(git ls-remote --exit-code "https://github.com/$UPSTREAM.git" refs/heads/main | cut -f1) == "$UPSTREAM_SHA" ]] || {
+              echo '::error::Source moved while the installer was building. A later run will build the new tip.'
+              exit 1
+            }
+          }
+          assert_current
+          releases=$(gh api --paginate "repos/$FORK/releases?per_page=100" --jq '.[]')
+          release=$(jq -cs --arg tag "$TAG" '[.[] | select(.tag_name == $tag)][0] // empty' <<< "$releases")
+          if [[ -n "$release" && $(jq -r .draft <<< "$release") != true ]]; then
+            jq -e 'any(.assets[]; .name == "Vetta-Windows-x64.exe" and .state == "uploaded" and .size > 0) and any(.assets[]; .name == "Vetta-Windows-x64.exe.sha256" and .state == "uploaded" and .size > 0)' <<< "$release" >/dev/null || {
+              echo '::error::An existing public release lacks required assets. It was not modified.'
+              exit 1
+            }
+            echo 'This source pair is already published; not replacing its files.'
+            exit 0
+          fi
+          # A non-forced push is idempotent when a previous attempt already made this tag.
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -C "$RUNNER_TEMP/source.git" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push "https://github.com/$FORK.git" "$COMBINED_SHA:refs/tags/$TAG"
+          unset auth
+          if [[ -z "$release" ]]; then
+            gh release create "$TAG" --repo "$FORK" --verify-tag --draft \
+              --title "Vetta Windows x64 (${UPSTREAM_SHA:0:12})" \
+              --notes "Verified Windows x64 installer. Fork: $FORK_SHA. Upstream: $UPSTREAM_SHA. Combined build: $COMBINED_SHA."
+          fi
+          # Replace assets only in this run's unpublished draft; public releases are immutable.
+          gh release upload "$TAG" installer/Vetta-Windows-x64.exe installer/Vetta-Windows-x64.exe.sha256 --repo "$FORK" --clobber
+          release_id=$(gh release view "$TAG" --repo "$FORK" --json databaseId --jq .databaseId)
+          assets=$(gh api "repos/$FORK/releases/$release_id")
+          for file in Vetta-Windows-x64.exe Vetta-Windows-x64.exe.sha256; do
+            digest=$(sha256sum "installer/$file" | cut -d ' ' -f1)
+            size=$(wc -c < "installer/$file")
+            jq -e --arg file "$file" --arg digest "sha256:$digest" --argjson size "$size" \
+              '.draft and any(.assets[]; .name == $file and .state == "uploaded" and .digest == $digest and .size == $size)' <<< "$assets" >/dev/null
+          done
+          assert_current
+          gh release edit "$TAG" --repo "$FORK" --draft=false --latest
+          echo 'Windows x64 installer: https://github.com/fahru76/open-vetta/releases/latest/download/Vetta-Windows-x64.exe' >> "$GITHUB_STEP_SUMMARY"
