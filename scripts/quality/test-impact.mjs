@@ -64,6 +64,9 @@ const goalTests = {
 };
 const PROJECTS_PANEL_TEST = "src/renderer/domains/project/components/sidebar/projects/panel/ProjectsPanel.test.tsx";
 const EXPLICIT_SOURCE_TESTS = new Map([
+	...["apps/desktop/scripts/verify-inno-update.mjs", "apps/desktop/scripts/verify-inno-smoke.node-test.mjs"].map(
+		(source) => [source, desktopTests("scripts/verify-inno-smoke.test.ts")],
+	),
 	// 侧栏项目区与对话区的视图由桌面侧栏面板测试以真实组件渲染并交互。
 	...[
 		"packages/theme-ui/src/project/SidebarProjectDisclosure.tsx",
